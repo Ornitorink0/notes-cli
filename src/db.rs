@@ -1,12 +1,12 @@
 use anyhow::Result;
 use fastembed::{EmbeddingModel, InitOptions, TextEmbedding};
+use qdrant_client::Qdrant;
 use qdrant_client::qdrant::SearchResponse;
 use qdrant_client::qdrant::{
     CreateCollectionBuilder, DeletePointsBuilder, Distance, PointId, PointStruct,
     SearchPointsBuilder, SparseVectorParamsBuilder, SparseVectorsConfigBuilder,
     UpsertPointsBuilder, VectorParamsBuilder, VectorsConfig, vectors_config::Config,
 };
-use qdrant_client::Qdrant;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::env;
@@ -37,8 +37,7 @@ impl Document {
 }
 
 pub fn create_client() -> Result<Qdrant> {
-    let endpoint = env::var("QDRANT_CLUSTER_ENDPOINT")
-        .unwrap_or_else(|_| panic!("Set QDRANT_CLUSTER_ENDPOINT env variable"));
+    let endpoint = env::var("QDRANT_URL").unwrap_or_else(|_| panic!("Set QDRANT_URL env variable"));
     let port = env::var("QDRANT_CLUSTER_PORT")
         .unwrap_or_else(|_| panic!("Set QDRANT_CLUSTER_PORT env variable"))
         .parse::<u16>()

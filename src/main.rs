@@ -1,7 +1,9 @@
+use std::env;
+
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use colored::Colorize;
-use dialoguer::{theme::ColorfulTheme, Confirm, Select};
+use dialoguer::{Confirm, Select, theme::ColorfulTheme};
 use dotenv::dotenv;
 
 mod db;
@@ -10,12 +12,15 @@ mod term;
 mod utils;
 
 use crate::db::{
-    add_document, create_client, create_collection, create_embedding_model,
-    remove_document_by_id, search_documents,
+    add_document, create_client, create_collection, create_embedding_model, remove_document_by_id,
+    search_documents,
 };
 use crate::interactive::run_interactive_mode;
 use crate::term::{error, info, success, warning};
-use crate::utils::{format_table_row, get_payload_i64, get_point_id, print_table_header, truncate_content, truncate_id};
+use crate::utils::{
+    format_table_row, get_payload_i64, get_point_id, print_table_header, truncate_content,
+    truncate_id,
+};
 
 #[derive(Parser)]
 #[command(name = "notes")]
@@ -94,11 +99,10 @@ enum Commands {
     Interactive,
 }
 
-const COLLECTION_NAME: &str = "notes_collection";
-
 #[tokio::main]
 async fn main() -> Result<()> {
     dotenv().ok();
+    let collection_name = env::var("COLLECTION_NAME").expect("Set COLLECTION_NAME env variable");
 
     let cli = Cli::parse();
     let client = create_client()?;
@@ -106,11 +110,14 @@ async fn main() -> Result<()> {
     match cli.command {
         Commands::Init => {
             info("Initializing collection...");
-            match create_collection(&client, COLLECTION_NAME).await {
-                Ok(_) => success(&format!("Collection '{}' created successfully!", COLLECTION_NAME)),
+            match create_collection(&client, &collection_name).await {
+                Ok(_) => success(&format!(
+                    "Collection '{}' created successfully!",
+                    collection_name
+                )),
                 Err(e) => {
                     if e.to_string().contains("already exists") {
-                        warning(&format!("Collection '{}' already exists", COLLECTION_NAME));
+                        warning(&format!("Collection '{}' already exists", collection_name));
                     } else {
                         error(&format!("Failed to create collection: {}", e));
                         return Err(e);
@@ -119,12 +126,17 @@ async fn main() -> Result<()> {
             }
         }
 
-        Commands::Add { title, content, category } => {
+        Commands::Add {
+            title,
+            content,
+            category,
+        } => {
             let final_content = match content {
                 Some(c) => c,
                 None => {
                     info("Opening editor for content...");
-                    let template = format!("# {}\n\n<!-- Write your note content below -->\n\n", title);
+                    let template =
+                        format!("# {}\n\n<!-- Write your note content below -->\n\n", title);
                     match edit::edit(&template) {
                         Ok(edited) => {
                             let cleaned: String = edited
@@ -150,10 +162,10 @@ async fn main() -> Result<()> {
 
             info("Adding note...");
             let model = create_embedding_model()?;
-            
+
             let doc_id = add_document(
                 &client,
-                COLLECTION_NAME,
+                &collection_name,
                 &model,
                 title.clone(),
                 final_content.clone(),
@@ -177,7 +189,7 @@ async fn main() -> Result<()> {
         Commands::New { title, category } => {
             info("Opening editor for new note...");
             let template = format!("# {}\n\n<!-- Write your note content below -->\n\n", title);
-            
+
             let content = match edit::edit(&template) {
                 Ok(edited) => {
                     let cleaned: String = edited
@@ -200,10 +212,10 @@ async fn main() -> Result<()> {
             };
 
             let model = create_embedding_model()?;
-            
+
             let doc_id = add_document(
                 &client,
-                COLLECTION_NAME,
+                &collection_name,
                 &model,
                 title.clone(),
                 content.clone(),
@@ -229,8 +241,9 @@ async fn main() -> Result<()> {
             info(&format!("Searching for '{}'...", query_str.bright_yellow()));
             let model = create_embedding_model()?;
             let query_embedding = model.embed(vec![query_str.clone()], None)?;
-            
-            let res = search_documents(&client, COLLECTION_NAME, &query_embedding[0], limit).await?;
+
+            let res =
+                search_documents(&client, &collection_name, &query_embedding[0], limit).await?;
 
             if res.result.is_empty() {
                 warning("No results found.");
@@ -240,13 +253,28 @@ async fn main() -> Result<()> {
             print_table_header();
             for point in res.result.iter() {
                 let payload = &point.payload;
-                let title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                let content = payload.get("content").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                let category = payload.get("category").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
+                let title = payload
+                    .get("title")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
+                let content = payload
+                    .get("content")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
+                let category = payload
+                    .get("category")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
                 let created_at = get_payload_i64(payload, "created_at");
                 let updated_at = get_payload_i64(payload, "updated_at");
 
-                println!("{}", format_table_row(title, category, content, created_at, updated_at));
+                println!(
+                    "{}",
+                    format_table_row(title, category, content, created_at, updated_at)
+                );
             }
             println!();
         }
@@ -254,16 +282,19 @@ async fn main() -> Result<()> {
         Commands::Delete { query } => {
             let theme = ColorfulTheme::default();
             let model = create_embedding_model()?;
-            
+
             let query_str = if query.is_empty() {
                 "note document".to_string()
             } else {
                 query.join(" ")
             };
-            
-            info(&format!("Searching for '{}' to delete...", query_str.bright_yellow()));
+
+            info(&format!(
+                "Searching for '{}' to delete...",
+                query_str.bright_yellow()
+            ));
             let query_embedding = model.embed(vec![query_str.clone()], None)?;
-            let res = search_documents(&client, COLLECTION_NAME, &query_embedding[0], 10).await?;
+            let res = search_documents(&client, &collection_name, &query_embedding[0], 10).await?;
 
             if res.result.is_empty() {
                 warning("No notes found.");
@@ -274,13 +305,28 @@ async fn main() -> Result<()> {
             print_table_header();
             for point in res.result.iter() {
                 let payload = &point.payload;
-                let title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                let content = payload.get("content").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                let category = payload.get("category").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
+                let title = payload
+                    .get("title")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
+                let content = payload
+                    .get("content")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
+                let category = payload
+                    .get("category")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
                 let created_at = get_payload_i64(payload, "created_at");
                 let updated_at = get_payload_i64(payload, "updated_at");
 
-                println!("{}", format_table_row(title, category, content, created_at, updated_at));
+                println!(
+                    "{}",
+                    format_table_row(title, category, content, created_at, updated_at)
+                );
             }
             println!();
 
@@ -289,11 +335,29 @@ async fn main() -> Result<()> {
                 .iter()
                 .map(|point| {
                     let payload = &point.payload;
-                    let title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                    let category = payload.get("category").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                    let content = payload.get("content").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
+                    let title = payload
+                        .get("title")
+                        .and_then(|v| v.as_str())
+                        .map(|s| &**s)
+                        .unwrap_or("?");
+                    let category = payload
+                        .get("category")
+                        .and_then(|v| v.as_str())
+                        .map(|s| &**s)
+                        .unwrap_or("?");
+                    let content = payload
+                        .get("content")
+                        .and_then(|v| v.as_str())
+                        .map(|s| &**s)
+                        .unwrap_or("?");
                     let id = get_point_id(point).unwrap_or_else(|| "?".to_string());
-                    format!("{} ({}) [{}] - {}", title, category, truncate_id(&id), truncate_content(content, 30))
+                    format!(
+                        "{} ({}) [{}] - {}",
+                        title,
+                        category,
+                        truncate_id(&id),
+                        truncate_content(content, 30)
+                    )
                 })
                 .collect();
 
@@ -306,8 +370,12 @@ async fn main() -> Result<()> {
             if let Some(idx) = selection {
                 let point = &res.result[idx];
                 let payload = &point.payload;
-                let title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                
+                let title = payload
+                    .get("title")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
+
                 let point_id = match get_point_id(point) {
                     Some(id) => id,
                     None => {
@@ -322,7 +390,7 @@ async fn main() -> Result<()> {
                     .interact()?;
 
                 if confirm {
-                    remove_document_by_id(&client, COLLECTION_NAME, &point_id).await?;
+                    remove_document_by_id(&client, &collection_name, &point_id).await?;
                     success(&format!("Deleted note '{}'", title));
                 } else {
                     info("Deletion cancelled.");
@@ -339,7 +407,7 @@ async fn main() -> Result<()> {
 
             info(&format!("Searching for '{}'...", query_str.bright_yellow()));
             let query_embedding = model.embed(vec![query_str.clone()], None)?;
-            let res = search_documents(&client, COLLECTION_NAME, &query_embedding[0], 10).await?;
+            let res = search_documents(&client, &collection_name, &query_embedding[0], 10).await?;
 
             if res.result.is_empty() {
                 warning(&format!("No notes found matching '{}'", query_str));
@@ -350,13 +418,28 @@ async fn main() -> Result<()> {
             print_table_header();
             for point in res.result.iter() {
                 let payload = &point.payload;
-                let title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                let content = payload.get("content").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                let category = payload.get("category").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
+                let title = payload
+                    .get("title")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
+                let content = payload
+                    .get("content")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
+                let category = payload
+                    .get("category")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
                 let created_at = get_payload_i64(payload, "created_at");
                 let updated_at = get_payload_i64(payload, "updated_at");
 
-                println!("{}", format_table_row(title, category, content, created_at, updated_at));
+                println!(
+                    "{}",
+                    format_table_row(title, category, content, created_at, updated_at)
+                );
             }
             println!();
 
@@ -365,9 +448,21 @@ async fn main() -> Result<()> {
                 .iter()
                 .map(|point| {
                     let payload = &point.payload;
-                    let title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                    let category = payload.get("category").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                    let content = payload.get("content").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
+                    let title = payload
+                        .get("title")
+                        .and_then(|v| v.as_str())
+                        .map(|s| &**s)
+                        .unwrap_or("?");
+                    let category = payload
+                        .get("category")
+                        .and_then(|v| v.as_str())
+                        .map(|s| &**s)
+                        .unwrap_or("?");
+                    let content = payload
+                        .get("content")
+                        .and_then(|v| v.as_str())
+                        .map(|s| &**s)
+                        .unwrap_or("?");
                     let score = point.score * 100.0;
                     format!(
                         "{} ({}) - {:.0}% - {}",
@@ -380,7 +475,10 @@ async fn main() -> Result<()> {
                 .collect();
 
             let selection = Select::with_theme(&theme)
-                .with_prompt(&format!("Select a note to edit (found {} matches)", res.result.len()))
+                .with_prompt(&format!(
+                    "Select a note to edit (found {} matches)",
+                    res.result.len()
+                ))
                 .items(&items)
                 .default(0)
                 .interact_opt()?;
@@ -389,13 +487,31 @@ async fn main() -> Result<()> {
                 let point = &res.result[idx];
                 let payload = &point.payload;
                 let old_point_id = get_point_id(point);
-                let old_title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("");
-                let old_content = payload.get("content").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("");
-                let old_category = payload.get("category").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("");
+                let old_title = payload
+                    .get("title")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("");
+                let old_content = payload
+                    .get("content")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("");
+                let old_category = payload
+                    .get("category")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("");
 
-                info(&format!("Opening editor for '{}'...", old_title.bright_white()));
-                let template = format!("# {}\n# Category: {}\n\n{}", old_title, old_category, old_content);
-                
+                info(&format!(
+                    "Opening editor for '{}'...",
+                    old_title.bright_white()
+                ));
+                let template = format!(
+                    "# {}\n# Category: {}\n\n{}",
+                    old_title, old_category, old_content
+                );
+
                 let edited = match edit::edit(&template) {
                     Ok(content) => content,
                     Err(e) => {
@@ -409,7 +525,7 @@ async fn main() -> Result<()> {
                 let mut new_title = old_title.to_string();
                 let mut new_category = old_category.to_string();
                 let mut content_lines = Vec::new();
-                
+
                 for line in lines {
                     if line.starts_with("# ") && !line.starts_with("# Category:") {
                         new_title = line[2..].trim().to_string();
@@ -419,7 +535,7 @@ async fn main() -> Result<()> {
                         content_lines.push(line);
                     }
                 }
-                
+
                 let new_content = content_lines.join("\n").trim().to_string();
 
                 if new_content.is_empty() {
@@ -429,12 +545,12 @@ async fn main() -> Result<()> {
 
                 // Delete old note and create new one
                 if let Some(ref id) = old_point_id {
-                    remove_document_by_id(&client, COLLECTION_NAME, id).await?;
+                    remove_document_by_id(&client, &collection_name, id).await?;
                 }
 
                 let doc_id = add_document(
                     &client,
-                    COLLECTION_NAME,
+                    &collection_name,
                     &model,
                     new_title.clone(),
                     new_content,
@@ -442,7 +558,11 @@ async fn main() -> Result<()> {
                 )
                 .await?;
 
-                success(&format!("Note '{}' updated! (ID: {})", new_title, truncate_id(&doc_id.to_string())));
+                success(&format!(
+                    "Note '{}' updated! (ID: {})",
+                    new_title,
+                    truncate_id(&doc_id.to_string())
+                ));
             } else {
                 info("Edit cancelled.");
             }
@@ -452,8 +572,9 @@ async fn main() -> Result<()> {
             info("Listing notes...");
             let model = create_embedding_model()?;
             let query_embedding = model.embed(vec!["note document".to_string()], None)?;
-            
-            let res = search_documents(&client, COLLECTION_NAME, &query_embedding[0], limit).await?;
+
+            let res =
+                search_documents(&client, &collection_name, &query_embedding[0], limit).await?;
 
             if res.result.is_empty() {
                 warning("No notes found. Add some with 'notes add'");
@@ -463,13 +584,28 @@ async fn main() -> Result<()> {
             print_table_header();
             for point in res.result.iter() {
                 let payload = &point.payload;
-                let title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                let content = payload.get("content").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-                let category = payload.get("category").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
+                let title = payload
+                    .get("title")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
+                let content = payload
+                    .get("content")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
+                let category = payload
+                    .get("category")
+                    .and_then(|v| v.as_str())
+                    .map(|s| &**s)
+                    .unwrap_or("?");
                 let created_at = get_payload_i64(payload, "created_at");
                 let updated_at = get_payload_i64(payload, "updated_at");
 
-                println!("{}", format_table_row(title, category, content, created_at, updated_at));
+                println!(
+                    "{}",
+                    format_table_row(title, category, content, created_at, updated_at)
+                );
             }
             println!();
         }

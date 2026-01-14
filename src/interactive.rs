@@ -79,13 +79,28 @@ pub async fn interactive_search(
     print_table_header();
     for point in res.result.iter() {
         let payload = &point.payload;
-        let title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-        let content = payload.get("content").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-        let category = payload.get("category").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
+        let title = payload
+            .get("title")
+            .and_then(|v| v.as_str())
+            .map(|s| &**s)
+            .unwrap_or("?");
+        let content = payload
+            .get("content")
+            .and_then(|v| v.as_str())
+            .map(|s| &**s)
+            .unwrap_or("?");
+        let category = payload
+            .get("category")
+            .and_then(|v| v.as_str())
+            .map(|s| &**s)
+            .unwrap_or("?");
         let created_at = get_payload_i64(payload, "created_at");
         let updated_at = get_payload_i64(payload, "updated_at");
 
-        println!("{}", format_table_row(title, category, content, created_at, updated_at));
+        println!(
+            "{}",
+            format_table_row(title, category, content, created_at, updated_at)
+        );
     }
 
     print_select_header();
@@ -94,12 +109,24 @@ pub async fn interactive_search(
         .iter()
         .map(|point| {
             let payload = &point.payload;
-            let title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-            let category = payload.get("category").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-            let content = payload.get("content").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
+            let title = payload
+                .get("title")
+                .and_then(|v| v.as_str())
+                .map(|s| &**s)
+                .unwrap_or("?");
+            let category = payload
+                .get("category")
+                .and_then(|v| v.as_str())
+                .map(|s| &**s)
+                .unwrap_or("?");
+            let content = payload
+                .get("content")
+                .and_then(|v| v.as_str())
+                .map(|s| &**s)
+                .unwrap_or("?");
             let created_at = get_payload_i64(payload, "created_at");
             let updated_at = get_payload_i64(payload, "updated_at");
-            
+
             format_select_row(title, category, content, created_at, updated_at)
         })
         .collect();
@@ -134,13 +161,28 @@ pub async fn interactive_list(
     print_table_header();
     for point in res.result.iter() {
         let payload = &point.payload;
-        let title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-        let content = payload.get("content").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-        let category = payload.get("category").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
+        let title = payload
+            .get("title")
+            .and_then(|v| v.as_str())
+            .map(|s| &**s)
+            .unwrap_or("?");
+        let content = payload
+            .get("content")
+            .and_then(|v| v.as_str())
+            .map(|s| &**s)
+            .unwrap_or("?");
+        let category = payload
+            .get("category")
+            .and_then(|v| v.as_str())
+            .map(|s| &**s)
+            .unwrap_or("?");
         let created_at = get_payload_i64(payload, "created_at");
         let updated_at = get_payload_i64(payload, "updated_at");
 
-        println!("{}", format_table_row(title, category, content, created_at, updated_at));
+        println!(
+            "{}",
+            format_table_row(title, category, content, created_at, updated_at)
+        );
     }
 
     print_select_header();
@@ -149,12 +191,24 @@ pub async fn interactive_list(
         .iter()
         .map(|point| {
             let payload = &point.payload;
-            let title = payload.get("title").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-            let category = payload.get("category").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
-            let content = payload.get("content").and_then(|v| v.as_str()).map(|s| &**s).unwrap_or("?");
+            let title = payload
+                .get("title")
+                .and_then(|v| v.as_str())
+                .map(|s| &**s)
+                .unwrap_or("?");
+            let category = payload
+                .get("category")
+                .and_then(|v| v.as_str())
+                .map(|s| &**s)
+                .unwrap_or("?");
+            let content = payload
+                .get("content")
+                .and_then(|v| v.as_str())
+                .map(|s| &**s)
+                .unwrap_or("?");
             let created_at = get_payload_i64(payload, "created_at");
             let updated_at = get_payload_i64(payload, "updated_at");
-            
+
             format_select_row(title, category, content, created_at, updated_at)
         })
         .collect();

@@ -2,11 +2,7 @@
 
 /// Truncate ID safely to first 8 chars or return full string if shorter
 pub fn truncate_id(id: &str) -> &str {
-    if id.len() >= 8 {
-        &id[..8]
-    } else {
-        id
-    }
+    if id.len() >= 8 { &id[..8] } else { id }
 }
 
 /// Truncate content with ellipsis and pad to max_len
@@ -19,7 +15,7 @@ pub fn truncate_content(content: &str, max_len: usize) -> String {
     } else {
         first_line.to_string()
     };
-    
+
     if result.len() < max_len {
         format!("{}{}", result, " ".repeat(max_len - result.len()))
     } else {
@@ -45,11 +41,14 @@ pub fn truncate_content(content: &str, max_len: usize) -> String {
 /// Extract point ID as string (works for both old numeric and new UUID points)
 pub fn get_point_id(point: &qdrant_client::qdrant::ScoredPoint) -> Option<String> {
     use qdrant_client::qdrant::point_id::PointIdOptions;
-    point.id.as_ref().and_then(|pid| match &pid.point_id_options {
-        Some(PointIdOptions::Uuid(uuid)) => Some(uuid.clone()),
-        Some(PointIdOptions::Num(num)) => Some(num.to_string()),
-        None => None,
-    })
+    point
+        .id
+        .as_ref()
+        .and_then(|pid| match &pid.point_id_options {
+            Some(PointIdOptions::Uuid(uuid)) => Some(uuid.clone()),
+            Some(PointIdOptions::Num(num)) => Some(num.to_string()),
+            None => None,
+        })
 }
 
 /// Extract i64 from qdrant payload
@@ -58,11 +57,9 @@ pub fn get_payload_i64(
     key: &str,
 ) -> Option<i64> {
     use qdrant_client::qdrant::value::Kind;
-    payload.get(key).and_then(|v| {
-        match &v.kind {
-            Some(Kind::IntegerValue(n)) => Some(*n),
-            _ => None,
-        }
+    payload.get(key).and_then(|v| match &v.kind {
+        Some(Kind::IntegerValue(n)) => Some(*n),
+        _ => None,
     })
 }
 
@@ -76,23 +73,19 @@ pub fn format_timestamp(timestamp: i64) -> String {
 }
 
 /// Pad a string to a minimum width
-pub fn pad_right(s: &str, width: usize) -> String {
-    if s.len() >= width {
-        s.to_string()
-    } else {
-        format!("{}{}", s, " ".repeat(width - s.len()))
-    }
-}
+// pub fn pad_right(s: &str, width: usize) -> String {
+//     if s.len() >= width {
+//         s.to_string()
+//     } else {
+//         format!("{}{}", s, " ".repeat(width - s.len()))
+//     }
+// }
 
 /// Print a formatted table header
 pub fn print_table_header() {
     println!(
         "\n{:<30} {:<15} {:<25} {:<18} {:<18}",
-        "TITLE",
-        "CATEGORY",
-        "CONTENT",
-        "CREATED",
-        "MODIFIED"
+        "TITLE", "CATEGORY", "CONTENT", "CREATED", "MODIFIED"
     );
     println!("{}", "─".repeat(106));
 }
